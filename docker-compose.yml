@@ -1,0 +1,61 @@
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: productos_api
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: productos_db
+      DB_USER: productos_user
+      DB_PASSWORD: productos_pass
+      PRECIO_USD: ${PRECIO_USD:-1000}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - productos_network
+
+  db:
+    image: mysql:8.0
+    container_name: productos_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: productos_db
+      MYSQL_USER: productos_user
+      MYSQL_PASSWORD: productos_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - productos_network
+
+  frontend:
+    image: nginx:alpine
+    container_name: productos_frontend
+    ports:
+      - "8081:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - app
+    networks:
+      - productos_network
+
+networks:
+  productos_network:
+    driver: bridge
+
+volumes:
+  db_data:
